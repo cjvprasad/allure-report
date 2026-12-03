@@ -1,0 +1,984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Allure Failed Test Report Viewer</title>
+<style>
+  :root{--bg:#f4f6fa;--card:#fff;--text:#1f2937;--muted:#6b7280;--line:#e5e7eb;--red:#dc2626;--red-bg:#fee2e2;--blue:#2563eb;--green:#16a34a;--code:#0f172a;--soft:#f9fafb;--soft2:#f3f4f6;--hover:#eef2ff}
+  body.dark{--bg:#111827;--card:#1f2937;--text:#e5e7eb;--muted:#9ca3af;--line:#374151;--red:#f87171;--red-bg:#451a1a;--blue:#60a5fa;--green:#4ade80;--soft:#273449;--soft2:#374151;--hover:#263b59;color-scheme:dark}
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text)}
+  header{background:#111827;color:#fff;padding:14px 24px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  header h1{font-size:18px;margin:0;flex:1;min-width:200px}
+  header .meta{font-size:12px;color:#9ca3af}
+  body.dark header{background:#030712}
+  button,.btn{font:inherit;border:1px solid var(--line);background:#fff;color:var(--text);border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-block}
+  button:hover,.btn:hover{background:var(--soft2)}
+  .btn-primary{background:var(--blue);border-color:var(--blue);color:#fff}
+  .btn-primary:hover{background:#1d4ed8}
+  #drop{margin:40px auto;max-width:640px;border:2px dashed #9ca3af;border-radius:12px;padding:44px 24px;text-align:center;background:#fff;transition:.15s}
+  #drop.over{border-color:var(--blue);background:#eff6ff}
+  #drop h2{margin:0 0 8px}
+  #drop p{color:var(--muted);margin:6px 0 18px}
+  #drop .row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+  #err{color:var(--red);margin-top:14px;font-weight:600}
+  main{max-width:1250px;margin:20px auto;padding:0 16px 60px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+  .stat .n{font-size:30px;font-weight:700}
+  .stat .l{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.04em}
+  .stat.fail .n{color:var(--red)}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:16px}
+  .panel h3{margin:0 0 10px;font-size:14px}
+  .bars .row{display:flex;align-items:center;gap:10px;margin:5px 0;cursor:pointer}
+  .bars .row:hover .name{text-decoration:underline}
+  .bars .name{width:300px;max-width:42%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bars .track{flex:1;background:var(--soft2);border-radius:4px;height:14px;overflow:hidden}
+  .bars .fill{background:var(--red);height:100%;display:block}
+  .bars .cnt{width:36px;text-align:right;font-weight:600}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+  @media(max-width:900px){.two{grid-template-columns:1fr}}
+  /* tabs + groups */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:-4px 0 10px}
+  .tab{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:8px 12px;font-weight:600;color:var(--muted)}
+  .tab:hover{background:none;color:var(--text)}
+  .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+  .tab .tc{background:var(--hover);color:var(--blue);border-radius:999px;padding:0 8px;font-size:12px;margin-left:4px}
+  .gtools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
+  .gtools input[type=search]{flex:1;min-width:160px;font:inherit;padding:6px 9px;border:1px solid var(--line);border-radius:6px}
+  .gtools label{font-size:12px;color:var(--muted);display:flex;gap:5px;align-items:center}
+  .groups{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+  .grp+.grp{border-top:1px solid var(--line)}
+  .gh{display:flex;gap:10px;align-items:center;padding:8px 10px;cursor:pointer}
+  .gh:hover{background:var(--soft)}
+  .gn{width:26px;color:var(--muted);font-size:12px;text-align:right;flex:none}
+  .gt{flex:1;font-weight:600;word-break:break-word}
+  .gc{background:var(--red-bg);color:var(--red);border-radius:999px;padding:0 9px;font-weight:700;font-size:12px;flex:none}
+  .gh::after{content:"▸";color:var(--muted);transition:.15s;flex:none}
+  .grp.open>.gh::after{transform:rotate(90deg)}
+  .gb{display:none;background:var(--soft);border-top:1px dashed var(--line);padding:4px 0}
+  .grp.open>.gb{display:block}
+  .gcopy{margin:4px 10px 6px 46px;padding:2px 8px;font-size:12px}
+  .gcase{display:flex;gap:10px;padding:6px 10px 6px 10px;cursor:pointer;align-items:flex-start}
+  .gcase:hover{background:var(--hover)}
+  .gcase .cn{width:26px;text-align:right;color:var(--muted);font-size:12px;flex:none;padding-top:1px}
+  .gcase .ct{word-break:break-word}
+  .gcase small{display:block;color:var(--muted);font-size:11px}
+  /* list */
+  .toolbar{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar input,.toolbar select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--text)}
+  .toolbar input{flex:1;min-width:220px}
+  details.suite{background:var(--card);border:1px solid var(--line);border-radius:10px;margin-bottom:10px;overflow:hidden}
+  details.suite>summary{cursor:pointer;padding:12px 16px;display:flex;align-items:center;gap:10px;font-weight:600;list-style:none}
+  details.suite>summary::-webkit-details-marker{display:none}
+  details.suite>summary::before{content:"▸";color:var(--muted);transition:.15s}
+  details.suite[open]>summary::before{transform:rotate(90deg)}
+  .badge{background:var(--red-bg);color:var(--red);border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700}
+  .test{display:grid;grid-template-columns:34px 1fr 190px 74px;gap:10px;padding:10px 16px;border-top:1px solid var(--line);cursor:pointer;align-items:start}
+  .test:hover{background:var(--soft)}
+  .test .no{color:var(--muted);font-size:12px;padding-top:2px}
+  .test .t{font-weight:600;word-break:break-word}
+  .test .s{color:var(--muted);font-size:12px;word-break:break-word}
+  .test .loc{font:12px ui-monospace,Menlo,Consolas,monospace;color:#7c3aed;word-break:break-all}
+  .test .dur{font-size:12px;color:var(--muted);text-align:right}
+  /* Compact rows used when EPB Testcases #2 is selected */
+  .test.step-only{grid-template-columns:34px 1fr;align-items:center}
+  .test.step-only .t{font-weight:600;word-break:break-word}
+  .empty{padding:24px;text-align:center;color:var(--muted)}
+  /* modals */
+  .ov{position:fixed;inset:0;background:rgba(17,24,39,.6);display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow:auto;z-index:50}
+  .ov.show{display:flex}
+  .dlg{background:var(--card);color:var(--text);border-radius:12px;width:100%;max-width:980px;box-shadow:0 20px 50px rgba(0,0,0,.3)}
+  .dlg-h{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--card);border-radius:12px 12px 0 0;z-index:2}
+  .dlg-h .ttl{flex:1;font-weight:700;word-break:break-word}
+  .dlg-b{padding:16px 18px}
+  .kv{display:grid;grid-template-columns:140px 1fr;gap:6px 12px;margin-bottom:14px}
+  .kv .k{color:var(--muted)}
+  .kv .v{word-break:break-word}
+  .sec{margin:16px 0 6px;display:flex;align-items:center;gap:8px}
+  .sec h4{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);flex:1}
+  .sec button{padding:3px 9px;font-size:12px}
+  table.p{width:100%;border-collapse:collapse;font-size:13px}
+  table.p th,table.p td{border:1px solid var(--line);padding:5px 9px;text-align:left;word-break:break-word}
+  table.p th{background:var(--soft);width:34%}
+  pre{background:var(--code);color:#e2e8f0;padding:12px;border-radius:8px;overflow:auto;max-height:340px;font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;margin:0;white-space:pre-wrap;word-break:break-all}
+  pre.err{background:#450a0a;color:#fecaca;max-height:160px}
+  pre.script{max-height:360px;white-space:pre;word-break:normal}
+  .nav{display:flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+  .ok{color:var(--green)!important}
+  .steps{margin:0 0 12px;padding-left:20px}
+  .steps li{margin:3px 0}
+  kbd{background:var(--soft2);border:1px solid var(--line);border-radius:4px;padding:0 5px;font-size:12px}
+  body.dark #drop{background:var(--card);color:var(--text)}
+  body.dark .toolbar input::placeholder,.dark .gtools input::placeholder{color:var(--muted)}
+  body.dark .gtools input{background:var(--card);color:var(--text);border-color:var(--line)}
+  body.dark .tab:hover{color:var(--text)}
+  body.dark .btn-primary{color:#fff}
+  .theme-toggle{white-space:nowrap}
+
+  /* Refined visual theme */
+  :root{
+    --bg:#f3f6fc;--card:#ffffff;--text:#17243b;--muted:#64748b;
+    --line:#dce4f0;--red:#dc5b62;--red-bg:#fff0f0;--blue:#4f46e5;
+    --green:#0f9f83;--code:#111827;--soft:#f7f9fd;--soft2:#edf2fa;
+    --hover:#eef2ff;--shadow:0 8px 24px rgba(29,45,79,.07);
+    color-scheme:light
+  }
+  body.dark{
+    --bg:#101827;--card:#192538;--text:#e8eef8;--muted:#a1afc3;
+    --line:#2d3c52;--red:#ff777d;--red-bg:#452a36;--blue:#91a7ff;
+    --green:#5bd6b0;--code:#0a1220;--soft:#1d2b40;--soft2:#26364d;
+    --hover:#263653;--shadow:0 10px 28px rgba(0,0,0,.22);
+    color-scheme:dark
+  }
+  body{background:radial-gradient(ellipse at 12% 0%,rgba(99,102,241,.07),transparent 34%),var(--bg);color:var(--text)}
+  body.dark{background:radial-gradient(ellipse at 12% 0%,rgba(99,102,241,.12),transparent 34%),var(--bg)}
+  header{background:linear-gradient(115deg,#172554,#312e81 58%,#3730a3);padding:15px 26px;box-shadow:0 3px 16px rgba(15,23,42,.18)}
+  body.dark header{background:linear-gradient(115deg,#0b1424,#172554 58%,#25235f)}
+  header h1{letter-spacing:-.025em}
+  header .meta{color:#c7d2fe}
+  button,.btn{background:var(--card);border-color:var(--line);color:var(--text);border-radius:9px;padding:7px 13px;transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
+  button:hover,.btn:hover{background:var(--soft2);border-color:#a5b4fc;box-shadow:0 3px 10px rgba(79,70,229,.08)}
+  button:active,.btn:active{transform:translateY(1px)}
+  .btn-primary{background:linear-gradient(135deg,#4f46e5,#6366f1);border-color:#4f46e5;color:#fff;box-shadow:0 4px 10px rgba(79,70,229,.18)}
+  .btn-primary:hover{background:linear-gradient(135deg,#4338ca,#4f46e5);color:#fff}
+  #drop{background:var(--card);border-color:#a5b4fc;box-shadow:var(--shadow);color:var(--text)}
+  #drop.over{background:var(--hover);border-color:var(--blue)}
+  main{max-width:1380px}
+  .stat,.panel,details.suite{border-color:var(--line);border-radius:14px;box-shadow:var(--shadow)}
+  .stat{padding:17px 19px;position:relative;overflow:hidden}
+  .stat:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#818cf8,#4f46e5);opacity:.9}
+  .stat .n{letter-spacing:-.04em}
+  .stat .l{font-weight:650;letter-spacing:.055em}
+  .stat.fail .n{color:var(--red)}
+  .panel{padding:17px 18px}
+  .panel h3{font-size:14px;font-weight:750;letter-spacing:.01em}
+  .bars .row{padding:3px 6px;border-radius:8px;transition:background .15s}
+  .bars .row{display:grid;grid-template-columns:42px minmax(150px,1.1fr) minmax(100px,1fr) 30px;align-items:center;gap:9px}
+  .bars .suite-index{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+  .bars .name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media(max-width:700px){.bars .row{grid-template-columns:38px minmax(100px,1fr) minmax(60px,.8fr) 24px;gap:6px}}
+  .bars .row:hover{background:var(--hover)}
+  .bars .row.selected{background:var(--hover);outline:1px solid var(--blue);border-radius:8px}
+  .bars .track{height:12px;background:var(--soft2);border-radius:999px}
+  .bars .fill{background:linear-gradient(90deg,#fb7185,#e35b6b);border-radius:999px}
+  .bars .cnt{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .tabs{gap:7px}
+  .tab{padding:9px 13px;border-bottom-width:3px}
+  .tab.active{color:var(--blue);border-bottom-color:var(--blue)}
+  .tab .tc{background:var(--hover);color:var(--blue);font-weight:700}
+  .gtools input[type=search],.toolbar input,.toolbar select{background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px}
+  .gtools input[type=search]:focus,.toolbar input:focus,.toolbar select:focus{outline:2px solid rgba(99,102,241,.22);border-color:var(--blue)}
+  .groups{border-color:var(--line);border-radius:11px;background:var(--card)}
+  .gh{padding:10px 12px}
+  .gh:hover,.gcase:hover,.test:hover{background:var(--hover)}
+  .gc,.badge{background:var(--red-bg);color:var(--red)}
+  .gcase{padding-top:8px;padding-bottom:8px}
+  .gcase .ct{line-height:1.45}
+  .gcase .cn,.gn{color:var(--muted)}
+  details.suite{overflow:hidden}
+  details.suite>summary{background:var(--soft);padding:13px 16px}
+  details.suite>summary:hover{background:var(--hover)}
+  .test{border-top-color:var(--line);padding-top:11px;padding-bottom:11px}
+  .test .loc{color:#7c6ee6}
+  body.dark .test .loc{color:#b3a7ff}
+  .ov{background:rgba(8,15,30,.72);backdrop-filter:blur(5px)}
+  .dlg{border:1px solid var(--line);box-shadow:0 24px 70px rgba(0,0,0,.35)}
+  .dlg-h{border-bottom-color:var(--line)}
+  table.p th{background:var(--soft)}
+  pre.err{background:#4b2029;color:#ffd4d7}
+  .theme-toggle{font-weight:650}
+  #groupSuiteLabel{font-weight:600}
+  #clearSuiteFilter{border-radius:7px}
+  @media(max-width:700px){
+    header{padding:12px 14px}
+    header .meta{width:100%;order:3}
+    .panel{padding:13px}
+    .bars .name{max-width:44%}
+    .test{grid-template-columns:26px 1fr}
+    .test .s,.test .loc,.test .dur{grid-column:2}
+  }
+
+
+  /* Clear, compact tab navigation with a separate filter context row */
+  .group-tabs{display:flex;flex-direction:column;gap:8px;margin:-2px 0 12px}
+  .group-tabs .tabs{display:flex;align-items:stretch;gap:7px;margin:0;padding:0 0 7px;border-bottom:1px solid var(--line);min-width:0}
+  .group-tabs .tab{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:8px 13px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:650;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
+  .group-tabs .tab:hover{background:var(--soft2);color:var(--text)}
+  .group-tabs .tab.active{background:var(--hover);border-color:var(--line);color:var(--blue);box-shadow:inset 0 -2px 0 var(--blue)}
+  .group-tabs .tab .tc{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:21px;margin:0;padding:0 7px;border-radius:999px;background:var(--soft2);color:var(--muted);font-size:11px;font-weight:750;font-variant-numeric:tabular-nums}
+  .group-tabs .tab.active .tc{background:var(--blue);color:#fff}
+  .tab-context{display:flex;align-items:center;justify-content:flex-end;gap:7px;min-height:25px;color:var(--muted);font-size:11px}
+  .tab-context .context-dot{width:7px;height:7px;border-radius:50%;background:var(--green);flex:0 0 auto}
+  #groupSuiteLabel{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:min(70%,420px)}
+  #clearSuiteFilter{padding:4px 9px;font-size:11px;line-height:1.2;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--blue);font-weight:650}
+  #clearSuiteFilter:hover{background:var(--hover);border-color:var(--blue)}
+  @media(max-width:560px){
+    .group-tabs .tabs{gap:4px}
+    .group-tabs .tab{flex:1;gap:5px;padding:7px 5px;font-size:11px;white-space:normal}
+    .group-tabs .tab .tc{min-width:21px;height:19px;padding:0 5px;font-size:10px}
+    .tab-context{justify-content:flex-start}
+    #groupSuiteLabel{max-width:calc(100% - 100px)}
+  }
+
+
+  /* Expanded failure case: surface the extracted failedStep.stepName clearly */
+  .gcase{gap:12px;padding:11px 13px 11px 10px;align-items:flex-start;border-bottom:1px solid var(--line)}
+  .gcase:last-child{border-bottom:0}
+  .gcase .cn{padding-top:3px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .gcase .ct{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;flex:1;line-height:1.42}
+  .case-step{display:flex;align-items:flex-start;gap:7px;color:var(--blue);font-size:12px;font-weight:700;overflow-wrap:anywhere}
+  .case-step-label,.case-suite-label{flex:none;font-size:9px;letter-spacing:.07em;font-weight:800;padding:2px 6px;border-radius:5px;background:var(--hover);color:var(--blue);line-height:1.4}
+  .case-title{color:var(--text);font-size:13px;font-weight:550;overflow-wrap:anywhere}
+  .case-suite{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+  .case-suite-label{background:var(--soft2);color:var(--muted)}
+  body.dark .case-step-label{background:#263b62;color:#b7c6ff}
+  body.dark .case-suite-label{background:#2b3a4f;color:#bdc9d9}
+  @media(max-width:560px){.gcase{gap:7px;padding:10px 8px}.case-step{font-size:11px}.case-title{font-size:12px}}
+
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Allure – Failed Test Report</h1>
+  <span class="meta" id="meta"></span>
+  <button id="themeToggle" class="theme-toggle" type="button" aria-pressed="false">🌙 Dark view</button>
+  <button id="scriptBtn">⚙ Get extractor script</button>
+  <button id="shareBtn" class="btn-primary" style="display:none" title="Download one HTML file that already contains all the data">⇪ Share report (HTML)</button>
+  <button id="newBtn" style="display:none">Load another JSON</button>
+</header>
+
+<div id="drop">
+  <h2>Upload the extracted JSON</h2>
+  <p>Drag and drop <b>allure-failed-tests-….json</b> here, or choose the file.<br>Don't have the JSON yet? Use the extractor script.</p>
+  <div class="row">
+    <label class="btn btn-primary">Choose JSON file
+      <input id="file" type="file" accept=".json,application/json" hidden>
+    </label>
+    <button id="scriptBtn2">⚙ Get extractor script</button>
+  </div>
+  <div id="err"></div>
+</div>
+
+<main id="app" hidden>
+  <div class="cards" id="cards"></div>
+
+  <div class="two">
+    <div class="panel"><h3>Failed cases by suite <span id="suiteSummary" style="color:var(--muted);font-size:12px;font-weight:500"></span> <small style="color:var(--muted);font-weight:400">(click a suite to filter the panel on the right)</small></h3><div class="bars" id="suiteBars"></div></div>
+
+    <div class="panel">
+      <div class="group-tabs">
+        <div class="tabs">
+          <button class="tab active" data-tab="step">Failed steps <span class="tc" id="tcStep">0</span></button>
+          <button class="tab" data-tab="loc">Java locations <span class="tc" id="tcLoc">0</span></button>
+          <button class="tab" data-tab="all">Failed step names <span class="tc" id="tcAll">0</span></button>
+        </div>
+        <div class="tab-context">
+          <span class="context-dot"></span>
+          <span id="groupSuiteLabel">All suites</span>
+          <button id="clearSuiteFilter" type="button">Clear filter</button>
+        </div>
+      </div>
+      <div class="gtools">
+        <input id="gq" type="search" placeholder="Filter steps / locations / titles…">
+        <label id="mergeWrap"><input type="checkbox" id="merge" checked> Merge steps that differ only by user IDs</label>
+      </div>
+      <div class="groups" id="groups"></div>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Search title, step, error, user, class…">
+    <select id="suiteSel"></select>
+    <select id="sortSel">
+      <option value="default">Sort: report order</option>
+      <option value="title">Sort: title A→Z</option>
+      <option value="dur">Sort: failed step duration (longest)</option>
+      <option value="loc">Sort: Java location</option>
+    </select>
+    <button id="expandAll">Expand all</button>
+    <button id="collapseAll">Collapse all</button>
+    <button id="csvBtn">Export CSV (filtered)</button>
+    <button id="copyTitles">Copy titles (filtered)</button>
+  </div>
+
+  <div class="tabs" id="listTabs" style="margin-top:14px">
+    <button class="tab list-tab active" data-list-tab="steps">Failed steps <span class="tc" id="stepsCount">0</span></button>
+    <button class="tab list-tab" data-list-tab="all">Failed Test Cases <span class="tc" id="allCount">0</span></button>
+  </div>
+  <div id="list"></div>
+</main>
+
+<!-- failed test popup -->
+<div id="modal" class="ov" aria-hidden="true">
+  <div class="dlg" role="dialog" aria-modal="true">
+    <div class="dlg-h">
+      <div class="ttl" id="mTitle"></div>
+      <div class="nav">
+        <button id="prev" title="Previous (←)">◀</button>
+        <span id="pos"></span>
+        <button id="next" title="Next (→)">▶</button>
+      </div>
+      <button id="copyAll" class="btn-primary">Copy all details</button>
+      <button id="close" title="Close (Esc)">✕</button>
+    </div>
+    <div class="dlg-b" id="mBody"></div>
+  </div>
+</div>
+
+<!-- extractor script popup -->
+<div id="sModal" class="ov" aria-hidden="true">
+  <div class="dlg" role="dialog" aria-modal="true">
+    <div class="dlg-h">
+      <div class="ttl">Extractor script (run in the Allure report)</div>
+      <button id="sCopy" class="btn-primary">Copy script</button>
+      <button id="sDown">Download .js</button>
+      <button id="sClose" title="Close (Esc)">✕</button>
+    </div>
+    <div class="dlg-b">
+      <ol class="steps">
+        <li>Open your Allure report and go to the <b>Suites</b> tab.</li>
+        <li>Press <kbd>F12</kbd> and open the <b>Console</b> tab.</li>
+        <li>Click <b>Copy script</b>, paste it into the console and press <kbd>Enter</kbd>. If the browser blocks pasting, type <kbd>allow pasting</kbd> first.</li>
+        <li>Wait until the console says <b>DONE</b>. A JSON file downloads automatically.</li>
+        <li>Upload that JSON file on this page. Run <code>window.__stopExtract = true</code> in the console to stop early.</li>
+      </ol>
+      <pre class="script" id="sPre"></pre>
+    </div>
+  </div>
+</div>
+
+<!-- shared data goes here (empty in the template) -->
+<script id="embeddedData" type="application/json"></script>
+
+<!-- extractor source (kept as plain text) -->
+<script id="extractorSrc" type="text/plain">
+(async () => {
+  /* ================= CONFIG ================= */
+  const CFG = {
+    expectedFailed: 62,   // set to null to skip the count check
+    detailTimeout: 8000,  // max wait for a test's details to render (ms)
+    expandTimeout: 4000,  // max wait for a folder to expand (ms)
+    poll: 100,
+    settle: 250,
+    retries: 1,
+  };
+  window.__stopExtract = false; // set to true in the console to stop early
+
+  /* ================= HELPERS ================= */
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const waitFor = async (fn, timeout = CFG.detailTimeout, poll = CFG.poll) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < timeout) {
+      try { const v = fn(); if (v) return v; } catch (e) {}
+      await sleep(poll);
+    }
+    return null;
+  };
+  const txt = el => (el ? (el.textContent || '').replace(/\s+/g, ' ').trim() : '');
+  const preText = el => {
+    if (!el) return '';
+    const c = el.cloneNode(true);
+    c.querySelectorAll('br').forEach(b => b.replaceWith('\n'));
+    return (c.textContent || '').replace(/\r/g, '').trim();
+  };
+  const q = (sel, root = document) => root.querySelector(sel);
+  const qa = (sel, root = document) => [...root.querySelectorAll(sel)];
+  const esc = s => (window.CSS && CSS.escape) ? CSS.escape(s) : s.replace(/"/g, '\\"');
+
+  /* ================= TREE HELPERS ================= */
+  const folderTitles = () => qa('.node__title.long-line');
+  const folderByUid = uid => q(`.node__title.long-line[data-uid="${esc(uid)}"]`);
+  const childTitles = uid => qa(`.node__title[data-parentuid="${esc(uid)}"]`);
+  const isLeafTitle = t => !t.classList.contains('long-line') && !!t.closest('a.node__leaf');
+  const isFailedLeaf = t => !!q('.status-icon_status_failed', t);
+  const isTopLevel = t => !t.dataset.parentuid || !folderByUid(t.dataset.parentuid);
+
+  async function ensureExpanded(title) {
+    const uid = title.dataset.uid;
+    if (childTitles(uid).length) return true;               // already expanded
+    title.scrollIntoView({ block: 'center' });
+    title.click();                                           // expand collapsed suite
+    const ok = await waitFor(() => childTitles(uid).length, CFG.expandTimeout);
+    await sleep(CFG.settle);
+    return !!ok;
+  }
+
+  /* ================= STEP / DETAIL HELPERS ================= */
+  const stageSteps = () =>
+    qa('.step > .step__title_stage').map(t => t.parentElement);
+  const detailSig = () =>
+    stageSteps().map(s => qa('.step', s).length + ':' + (s.textContent || '').length).join('|');
+
+  const ownTitle = s => q(':scope > .step__title', s);
+  const hasFailedIcon = s => !!q('.status-icon_status_failed', ownTitle(s) || document.createElement('i'));
+
+  function findFinalFailedStep() {
+    const all = [];
+    stageSteps().forEach(stage => qa('.step', stage).forEach(s => all.push(s)));
+    const failed = all.filter(hasFailedIcon);
+    // deepest failed steps = failed steps with no failed descendant step
+    const deepest = failed.filter(s => !qa('.step', s).some(hasFailedIcon));
+    return deepest.length ? deepest[deepest.length - 1] : (failed[failed.length - 1] || null);
+  }
+
+  const FRAMEWORK = /^(org\.junit|jdk\.|java\.|javax\.|sun\.|io\.cucumber|org\.apache|java\.base)/;
+  function parseTrace(trace) {
+    const first = (trace.split('\n')[0] || '').trim();
+    const exceptionType = (first.match(/^([\w.$]+)(?::|$)/) || [])[1] || '';
+    const frames = [...trace.matchAll(/at\s+([\w.$/]+)\.([\w$<>]+)\(([^():]+\.java):(\d+)\)/g)]
+      .map(m => ({ className: m[1], method: m[2], file: m[3], line: Number(m[4]) }));
+    const userFrames = frames.filter(f => !FRAMEWORK.test(f.className));
+    const top = userFrames[0] || frames[0] || null;
+    return {
+      exceptionType,
+      javaLocation: top ? `${top.file}:${top.line}` : '',
+      javaClass: top ? top.className : '',
+      javaMethod: top ? top.method : '',
+      projectFrames: userFrames.map(f => `${f.className}.${f.method}(${f.file}:${f.line})`),
+    };
+  }
+
+  async function readFailedStep() {
+    let step = findFinalFailedStep();
+    if (!step) return null;
+
+    // expand if details are not rendered yet
+    if (!q('.status-details__message', step)) {
+      const t = ownTitle(step); if (t) t.click();
+      await sleep(CFG.settle);
+      step = findFinalFailedStep() || step;
+    }
+    let traceEl = q('.status-details__trace', step);
+    if (traceEl && !traceEl.textContent.trim()) {
+      const tg = q('.status-details__trace-toggle', step); if (tg) tg.click();
+      await sleep(CFG.settle);
+      traceEl = q('.status-details__trace', step);
+    }
+
+    const title = ownTitle(step);
+    const timeEl = q('.step-stats__time', title);
+    const params = qa('.parameters-table__row', q(':scope > .step__content > .parameters-table', step) || step)
+      .filter(r => q('.parameters-table__cell_name', r))
+      .map(r => ({
+        name: txt(q('.parameters-table__cell_name', r)),
+        value: txt(q('.parameters-table__cell_value', r)),
+      }));
+    const stackTrace = preText(traceEl);
+    const parsed = parseTrace(stackTrace);
+
+    return {
+      stepName: txt(q('.step__name', title)),
+      parameters: params,
+      error: preText(q('.status-details__message', step)),
+      stackTrace,
+      javaLocation: parsed.javaLocation,
+      javaClass: parsed.javaClass,
+      javaMethod: parsed.javaMethod,
+      exceptionType: parsed.exceptionType,
+      projectFrames: parsed.projectFrames,
+      duration: txt(timeEl),
+      timeRange: timeEl ? (timeEl.getAttribute('data-tooltip') || '') : '',
+    };
+  }
+
+  async function openAndRead(leaf, prev) {
+    const t = q(`.node__title[data-uid="${esc(leaf.uid)}"]`);
+    if (!t) throw new Error('leaf not found in tree');
+    const a = t.closest('a');
+    a.scrollIntoView({ block: 'center' });
+    a.click();
+    if (!(await waitFor(() => location.hash.includes(leaf.uid), 4000))) location.hash = leaf.href;
+
+    // wait until details re-render (new stage element or changed signature)
+    await waitFor(() => {
+      const s = stageSteps();
+      return s.length && (s[0] !== prev.first || detailSig() !== prev.sig);
+    }, CFG.detailTimeout);
+
+    // wait until details are stable
+    let last = '', stable = 0;
+    await waitFor(() => {
+      const cur = detailSig();
+      if (cur && cur === last) stable++; else { stable = 0; last = cur; }
+      return stable >= 2;
+    }, CFG.detailTimeout, CFG.settle);
+
+    const failedStep = await readFailedStep();
+    prev.first = stageSteps()[0] || null;
+    prev.sig = detailSig();
+    return failedStep;
+  }
+
+  /* ================= 1. EXPAND ALL SUITES ================= */
+  if (!folderTitles().length) {
+    console.error('No ".node__title.long-line" found. Open the Suites tab first.');
+    return;
+  }
+  console.log('%c[Allure] Expanding suites...', 'color:#09f;font-weight:bold');
+  const expanded = new Set();
+  for (;;) {
+    const next = folderTitles().find(t => !expanded.has(t.dataset.uid));
+    if (!next) break;
+    expanded.add(next.dataset.uid);
+    const ok = await ensureExpanded(next);
+    console.log(`  ${ok ? '▸ expanded' : '✖ could not expand'}: ${txt(q('.node__name', next))}`);
+  }
+
+  /* ================= 2. BUILD PLAN ================= */
+  const seen = new Set();
+  const plan = [];
+  let labelTotal = 0;
+  folderTitles().forEach(ft => {
+    const uid = ft.dataset.uid;
+    const label = Number(txt(q('.label_status_failed', ft))) || 0;
+    if (isTopLevel(ft)) labelTotal += label;
+    const leaves = [];
+    childTitles(uid).forEach(t => {
+      if (!isLeafTitle(t) || !isFailedLeaf(t)) return;   // skip passed/broken & sub-folders
+      const luid = t.dataset.uid;
+      if (seen.has(luid)) return;                        // de-duplicate
+      seen.add(luid);
+      leaves.push({
+        uid: luid,
+        title: txt(q('.node__name', t)),
+        href: t.closest('a').getAttribute('href'),
+        order: txt(q('.node__order', t)),
+        leafDuration: txt(q('.node__stats', t)),
+      });
+    });
+    if (leaves.length || label) {
+      plan.push({ uid, suiteName: txt(q('.node__name', ft)), labelFailed: label, leaves });
+    }
+  });
+  const totalPlanned = plan.reduce((n, s) => n + s.leaves.length, 0);
+  console.log(`[Allure] Suites: ${plan.length} | failed in suite labels (top level): ${labelTotal} | failed leaves found: ${totalPlanned}`);
+  if (CFG.expectedFailed != null && totalPlanned !== CFG.expectedFailed)
+    console.warn(`[Allure] Expected ${CFG.expectedFailed} failed, found ${totalPlanned} in tree. Check status filters / tree state.`);
+
+  /* ================= 3. EXTRACT ================= */
+  const result = {
+    extractedAt: new Date().toISOString(),
+    reportUrl: location.href.split('#')[0],
+    summary: {},
+    suites: [],
+  };
+  const errors = [];
+  const prev = { first: null, sig: '' };
+  let done = 0;
+
+  outer:
+  for (const s of plan) {
+    const suiteOut = {
+      suiteName: s.suiteName,
+      totalFailedCases: s.labelFailed,
+      extractedFailedCases: 0,
+      failedTests: [],
+    };
+    console.log(`%c[Allure] Suite: ${s.suiteName} (${s.leaves.length} failed)`, 'color:#e67e22;font-weight:bold');
+
+    for (const leaf of s.leaves) {
+      if (window.__stopExtract) { console.warn('[Allure] Stopped by user.'); break outer; }
+      let failedStep = null, err = null;
+      for (let attempt = 0; attempt <= CFG.retries; attempt++) {
+        try {
+          failedStep = await openAndRead(leaf, prev);
+          if (failedStep) break;
+        } catch (e) { err = e; }
+        await sleep(400);
+      }
+      done++;
+      if (!failedStep) {
+        errors.push({ suite: s.suiteName, test: leaf.title, reason: err ? String(err) : 'no failed step found' });
+        console.warn(`  [${done}/${totalPlanned}] ✖ no failed step: ${leaf.title}`);
+      } else {
+        console.log(`  [${done}/${totalPlanned}] ✔ ${leaf.title.slice(0, 80)} → ${failedStep.stepName} @ ${failedStep.javaLocation}`);
+      }
+      suiteOut.failedTests.push({
+        testTitle: leaf.title,
+        status: 'FAILED',
+        testUid: leaf.uid,
+        order: leaf.order,
+        testDuration: leaf.leafDuration,
+        failedStep,
+      });
+      suiteOut.extractedFailedCases++;
+    }
+    if (suiteOut.failedTests.length) result.suites.push(suiteOut);
+  }
+
+  /* ================= 4. SUMMARY + DOWNLOAD ================= */
+  const extracted = result.suites.reduce((n, s) => n + s.failedTests.length, 0);
+  result.summary = {
+    expectedFailed: CFG.expectedFailed,
+    failedFoundInTree: totalPlanned,
+    extractedFailedTests: extracted,
+    withFailedStepDetails: extracted - errors.length,
+    problems: errors,
+  };
+
+  console.log('%c[Allure] DONE', 'color:#2ecc71;font-weight:bold');
+  console.table(result.suites.map(s => ({
+    Suite: s.suiteName, 'Label failed': s.totalFailedCases, Extracted: s.extractedFailedCases,
+  })));
+  console.log(result.summary);
+  if (CFG.expectedFailed != null && extracted !== CFG.expectedFailed)
+    console.warn(`[Allure] MISMATCH: extracted ${extracted}, expected ${CFG.expectedFailed}`);
+
+  window.__allureFailed = result;
+  const blob = new Blob([JSON.stringify(result, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `allure-failed-tests-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+})();
+</script>
+
+<script>
+(() => {
+  /* Snapshot of this page (before any data is rendered) – used by "Share report" */
+  const TEMPLATE = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+
+  const $ = id => document.getElementById(id);
+  const h = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  let RAW = null, ALL = [], VIEW = [], CTX = [], cur = -1, GROUPS = [], TAB = 'step';
+  const OPEN = new Set();
+  let LIST_TAB = 'all';
+  let GROUP_SUITE = '';
+  const EXTRACTOR = $('extractorSrc').textContent.trim();
+
+  /* ---------- helpers ---------- */
+  async function copy(text, btn) {
+    try { await navigator.clipboard.writeText(text); }
+    catch (e) { const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    if (btn) { const o = btn.textContent; btn.textContent = 'Copied ✓'; btn.classList.add('ok'); setTimeout(() => { btn.textContent = o; btn.classList.remove('ok'); }, 1200); }
+  }
+  function download(name, text, type) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type }));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  const stamp = () => new Date().toISOString().slice(0, 10);
+
+  /* ---------- extractor popup ---------- */
+  $('sPre').textContent = EXTRACTOR;
+  const openScript = () => { $('sModal').classList.add('show'); document.body.style.overflow = 'hidden'; };
+  const closeScript = () => { $('sModal').classList.remove('show'); if (!$('modal').classList.contains('show')) document.body.style.overflow = ''; };
+  $('scriptBtn').onclick = openScript; $('scriptBtn2').onclick = openScript;
+  $('sClose').onclick = closeScript;
+  $('sCopy').onclick = e => copy(EXTRACTOR, e.target);
+  $('sDown').onclick = () => download('allure-extractor.js', EXTRACTOR, 'text/javascript');
+  $('sModal').addEventListener('mousedown', e => { if (e.target === $('sModal')) closeScript(); });
+
+  /* ---------- theme toggle ---------- */
+  const applyTheme = dark => {
+    document.body.classList.toggle('dark', dark);
+    $('themeToggle').textContent = dark ? '☀ Light view' : '🌙 Dark view';
+    $('themeToggle').setAttribute('aria-pressed', String(dark));
+  };
+  let darkSaved = false;
+  try { darkSaved = localStorage.getItem('allure-report-dark') === '1'; } catch (_) {}
+  applyTheme(darkSaved);
+  $('themeToggle').onclick = () => {
+    const dark = !document.body.classList.contains('dark');
+    applyTheme(dark);
+    try { localStorage.setItem('allure-report-dark', dark ? '1' : '0'); } catch (_) {}
+  };
+
+  /* ---------- load ---------- */
+  const showError = m => { $('err').textContent = m; };
+
+  function ingest(json) {
+    if (!json || !Array.isArray(json.suites)) throw new Error('Invalid file: "suites" array not found. Use the JSON created by the extractor script.');
+    const seen = new Set(); ALL = [];
+    json.suites.forEach(s => (s.failedTests || []).forEach(t => {
+      const key = t.testUid || (s.suiteName + '|' + t.testTitle);
+      if (seen.has(key)) return;
+      seen.add(key);
+      ALL.push({ suite: s.suiteName, suiteLabel: s.totalFailedCases, ...t, fs: t.failedStep || null });
+    }));
+    RAW = json;
+  }
+  function readFile(file) {
+    showError('');
+    const r = new FileReader();
+    r.onload = () => { try { ingest(JSON.parse(r.result)); start(file.name); } catch (e) { showError(e.message); } };
+    r.onerror = () => showError('Could not read the file.');
+    r.readAsText(file);
+  }
+  $('file').addEventListener('change', e => e.target.files[0] && readFile(e.target.files[0]));
+  const drop = $('drop');
+  ['dragenter','dragover'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', e => e.dataTransfer.files[0] && readFile(e.dataTransfer.files[0]));
+  $('newBtn').onclick = () => {
+    $('app').hidden = true; drop.style.display = ''; $('newBtn').style.display = 'none'; $('shareBtn').style.display = 'none';
+    $('meta').textContent = ''; $('file').value = ''; OPEN.clear();
+  };
+
+  /* ---------- share (self-contained HTML with data inside) ---------- */
+  $('shareBtn').onclick = () => {
+    if (!RAW) return;
+    const json = JSON.stringify(RAW).replace(/</g, '\\u003c');
+    const html = TEMPLATE.replace(/(<script id="embeddedData"[^>]*>)[\s\S]*?(<\/script>)/, (m, a, b) => a + json + b);
+    download(`allure-failed-report-${stamp()}.html`, html, 'text/html;charset=utf-8');
+  };
+
+  /* ---------- start ---------- */
+  function start(name) {
+    drop.style.display = 'none';
+    $('app').hidden = false;
+    $('newBtn').style.display = ''; $('shareBtn').style.display = '';
+    $('meta').textContent = `${name} • extracted ${RAW.extractedAt ? new Date(RAW.extractedAt).toLocaleString() : '—'}`;
+
+    const suites = [...new Set(ALL.map(t => t.suite))];
+    const problems = RAW.summary && RAW.summary.problems ? RAW.summary.problems.length : ALL.filter(t => !t.fs).length;
+    $('cards').innerHTML = `
+      <div class="stat fail"><div class="n">${ALL.length}</div><div class="l">Total failed cases</div></div>
+      <div class="stat"><div class="n">${suites.length}</div><div class="l">Suites with failures</div></div>
+      <div class="stat"><div class="n">${RAW.summary && RAW.summary.expectedFailed != null ? RAW.summary.expectedFailed : '—'}</div><div class="l">Expected (Allure)</div></div>
+      <div class="stat"><div class="n">${ALL.filter(t => t.fs).length}</div><div class="l">With step details</div></div>
+      <div class="stat"><div class="n">${problems}</div><div class="l">Extraction problems</div></div>`;
+
+    const bySuite = {}; ALL.forEach(t => bySuite[t.suite] = (bySuite[t.suite] || 0) + 1);
+    const sMax = Math.max(...Object.values(bySuite), 1);
+    const suiteEntries = Object.entries(bySuite).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    $('suiteSummary').textContent = `(${suiteEntries.length} suites • ${ALL.length} failed cases)`;
+    $('suiteBars').innerHTML = suiteEntries.map(([n, c], i) =>
+      `<div class="row" data-suite="${h(n)}"><span class="suite-index">${i + 1}</span><span class="name" title="${h(n)}">${h(n)}</span><span class="track"><span class="fill" style="width:${c / sMax * 100}%"></span></span><span class="cnt">${c}</span></div>`).join('');
+    // Filter the right-hand Failed steps / Java locations panel in place.
+    $('suiteBars').querySelectorAll('.row').forEach(r => r.onclick = () => {
+      GROUP_SUITE = r.dataset.suite;
+      renderGroups();
+      $('suiteBars').querySelectorAll('.row').forEach(x => x.classList.toggle('selected', x.dataset.suite === GROUP_SUITE));
+    });
+
+    $('suiteSel').innerHTML = '<option value="">All suites</option>' + suites.map(s => `<option value="${h(s)}">${h(s)} (${bySuite[s]})</option>`).join('');
+    $('q').value = ''; $('sortSel').value = 'default'; $('gq').value = '';
+    renderGroups(); render();
+  }
+
+  /* ---------- right panel: tabs (failed steps / java locations) ---------- */
+  const normStep = s => (s || '')
+    .replace(/\b[A-Za-z]+(?:_[A-Za-z0-9]+)*_\d[\w]*\b/g, '‹id›')
+    .replace(/\b\d{5,}\b/g, '‹n›');
+  function actionGroupOf(t) {
+    const n = ((t.fs && t.fs.stepName) || '— step not found —').trim();
+    // Group similar actions by the shared action phrase before the colon.
+    // Example: "Check the bonus for advisor: <advisor id>".
+    const colon = n.indexOf(':');
+    if (colon > 0) return n.slice(0, colon).trim().replace(/\s+/g, ' ') + ':';
+    return normStep(n);
+  }
+  function keyOf(t, tab) {
+    if (tab === 'loc') return (t.fs && t.fs.javaLocation) || 'unknown';
+    const n = (t.fs && t.fs.stepName) || '— step not found —';
+    return $('merge').checked ? normStep(n) : n;
+  }
+  function renderGroups() {
+    $('mergeWrap').style.display = TAB === 'step' ? '' : 'none';
+    const suiteCases = TAB === 'all' ? ALL : ALL.filter(t => !GROUP_SUITE || t.suite === GROUP_SUITE);
+    $('tcStep').textContent = new Set(suiteCases.map(t => keyOf(t, 'step'))).size;
+    $('tcLoc').textContent = new Set(suiteCases.map(t => keyOf(t, 'loc'))).size;
+    $('tcAll').textContent = new Set(ALL.map(t => actionGroupOf(t))).size;
+    $('groupSuiteLabel').textContent = TAB === 'all' ? `All suites • ${suiteCases.length} failed cases • ${GROUPS.length} step names` : (GROUP_SUITE ? `Suite: ${GROUP_SUITE}` : 'All suites');
+    $('clearSuiteFilter').style.display = (GROUP_SUITE && TAB !== 'all') ? '' : 'none';
+    document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === TAB));
+
+    const gq = $('gq').value.trim().toLowerCase();
+    const m = new Map();
+    suiteCases.forEach(t => {
+      const k = TAB === 'all' ? actionGroupOf(t) : keyOf(t, TAB);
+      if (!m.has(k)) m.set(k, { label: k, items: [] });
+      m.get(k).items.push(t);
+    });
+    GROUPS = [...m.values()]
+      .filter(g => !gq || g.label.toLowerCase().includes(gq) || g.items.some(t => t.testTitle.toLowerCase().includes(gq)))
+      .sort((a, b) => b.items.length - a.items.length || a.label.localeCompare(b.label));
+
+    $('groups').innerHTML = GROUPS.length ? GROUPS.map((g, gi) => `
+      <div class="grp${OPEN.has(TAB + '|' + g.label) ? ' open' : ''}" data-gi="${gi}">
+        <div class="gh"><span class="gn">${gi + 1}/${GROUPS.length}</span><span class="gt">${h(g.label)}</span><span class="gc" title="${g.items.length} failed case(s)">${g.items.length} cases</span></div>
+        <div class="gb">
+          <button class="gcopy" data-gi="${gi}">Copy ${g.items.length} title(s)</button>
+          ${g.items.map((t, ci) => `<div class="gcase" data-gi="${gi}" data-ci="${ci}">
+            <span class="cn">${ci + 1}</span>
+            <span class="ct">
+              <span class="case-step"><span class="case-step-label">FAILED STEP</span>${h((t.fs && t.fs.stepName) || 'Step name unavailable')}</span>
+              <span class="case-title">${h(t.testTitle)}</span>
+              <span class="case-suite"><span class="case-suite-label">SUITE</span>${h(t.suite)}${TAB === 'loc' ? ' • ' + h((t.fs && t.fs.stepName) || '') : ''}</span>
+            </span>
+          </div>`).join('')}
+        </div>
+      </div>`).join('') : '<div class="empty">Nothing matches.</div>';
+  }
+  $('groups').addEventListener('click', e => {
+    const cp = e.target.closest('.gcopy');
+    if (cp) { const g = GROUPS[+cp.dataset.gi]; copy(g.items.map((t, i) => `${i + 1}. ${t.testTitle}`).join('\n'), cp); return; }
+    const c = e.target.closest('.gcase');
+    if (c) { openModal(GROUPS[+c.dataset.gi].items, +c.dataset.ci); return; }
+    const hd = e.target.closest('.gh');
+    if (hd) {
+      const p = hd.parentElement, key = TAB + '|' + GROUPS[+p.dataset.gi].label;
+      p.classList.toggle('open'); p.classList.contains('open') ? OPEN.add(key) : OPEN.delete(key);
+    }
+  });
+  document.querySelectorAll('.tab').forEach(b => b.onclick = () => { TAB = b.dataset.tab; renderGroups(); });
+  $('gq').addEventListener('input', renderGroups);
+  $('merge').addEventListener('change', renderGroups);
+  $('clearSuiteFilter').onclick = () => {
+    GROUP_SUITE = '';
+    renderGroups();
+    $('suiteBars').querySelectorAll('.row').forEach(x => x.classList.remove('selected'));
+  };
+
+  /* ---------- main list (grouped by suite) ---------- */
+  const hay = t => [t.suite, t.testTitle, t.fs && t.fs.stepName, t.fs && t.fs.error, t.fs && t.fs.javaLocation, t.fs && t.fs.javaClass,
+    t.fs && (t.fs.parameters || []).map(p => p.name + ' ' + p.value).join(' ')].join(' ').toLowerCase();
+  const durMs = d => { if (!d) return 0; let ms = 0; const m = /(\d+)m(?!s)/.exec(d), s = /(\d+)s/.exec(d), x = /(\d+)ms/.exec(d); if (m) ms += +m[1] * 60000; if (s) ms += +s[1] * 1000; if (x) ms += +x[1]; return ms; };
+
+  function render() {
+    const qv = $('q').value.trim().toLowerCase(), selectedSuite = $('suiteSel').value, so = $('sortSel').value;
+    $('allCount').textContent = ALL.length;
+    const sv = selectedSuite;
+    VIEW = ALL.filter(t => (!sv || t.suite === sv) && (!qv || hay(t).includes(qv)));
+    const stepGroups = new Map();
+    VIEW.forEach(t => {
+      const label = keyOf(t, 'step');
+      if (!stepGroups.has(label)) stepGroups.set(label, []);
+      stepGroups.get(label).push(t);
+    });
+    $('stepsCount').textContent = new Set(ALL.map(t => keyOf(t, 'step'))).size;
+    document.querySelectorAll('.list-tab').forEach(b => b.classList.toggle('active', b.dataset.listTab === LIST_TAB));
+    if (LIST_TAB === 'steps') {
+      const groups = [...stepGroups.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+      $('list').innerHTML = groups.length ? groups.map(([label, items], gi) => `
+        <details class="suite">
+          <summary><span style="flex:1">${h(label)}</span><span class="badge">${items.length} failed</span></summary>
+          ${items.map((t, i) => `<div class="gcase" data-step-group="${gi}" data-step-case="${i}" style="border-top:1px solid var(--line);padding:9px 16px">
+            <span class="cn">${i + 1}</span><span class="ct">${h(t.testTitle)}<small>${h(t.suite)}</small></span>
+          </div>`).join('')}
+        </details>`).join('') : '<div class="empty">No failed steps match the filter.</div>';
+      $('list').querySelectorAll('.gcase[data-step-group]').forEach(el => el.onclick = () => {
+        const group = groups[+el.dataset.stepGroup];
+        openModal(group[1], +el.dataset.stepCase);
+      });
+      return;
+    }
+    if (so === 'title') VIEW.sort((a, b) => a.testTitle.localeCompare(b.testTitle));
+    if (so === 'dur') VIEW.sort((a, b) => durMs(b.fs && b.fs.duration) - durMs(a.fs && a.fs.duration));
+    if (so === 'loc') VIEW.sort((a, b) => (a.fs && a.fs.javaLocation || '').localeCompare(b.fs && b.fs.javaLocation || ''));
+    if (!VIEW.length) { $('list').innerHTML = '<div class="empty">No failed cases match the filter.</div>'; return; }
+
+    const groups = new Map();
+    VIEW.forEach((t, i) => { if (!groups.has(t.suite)) groups.set(t.suite, []); groups.get(t.suite).push([t, i]); });
+    const open = (qv || sv) ? ' open' : '';
+    // For EPB Testcases #2, show only the failed step name in the list.
+    // Keep the original test object/index so clicking still opens that exact test's popup.
+    const showOnlyFailedStep = LIST_TAB === 'epb';
+
+    $('list').innerHTML = [...groups].map(([name, items]) => `
+      <details class="suite"${open}>
+        <summary><span style="flex:1">${h(name)}</span><span class="badge">${items.length} failed</span></summary>
+        ${items.map(([t, i], n) => showOnlyFailedStep
+          ? `
+          <div class="test step-only" data-i="${i}" title="Open failed test details">
+            <div class="no">${n + 1}</div>
+            <div class="t">${h(t.fs ? t.fs.stepName : '— failed step not found —')}</div>
+          </div>`
+          : `
+          <div class="test" data-i="${i}">
+            <div class="no">${n + 1}</div>
+            <div><div class="t">${h(t.testTitle)}</div><div class="s">Failed step: ${h(t.fs ? t.fs.stepName : '— not found —')}</div></div>
+            <div class="loc">${h(t.fs ? t.fs.javaLocation : '')}</div>
+            <div class="dur">${h(t.fs ? t.fs.duration : '')}</div>
+          </div>`).join('')}
+      </details>`).join('');
+    $('list').querySelectorAll('.test').forEach(el => el.onclick = () => openModal(VIEW, +el.dataset.i));
+  }
+  ['q', 'suiteSel', 'sortSel'].forEach(id => $(id).addEventListener('input', render));
+  document.querySelectorAll('.list-tab').forEach(b => b.onclick = () => {
+    LIST_TAB = b.dataset.listTab;
+    if (LIST_TAB === 'all' || LIST_TAB === 'steps') $('suiteSel').value = '';
+    render();
+  });
+  $('expandAll').onclick = () => document.querySelectorAll('details.suite').forEach(d => d.open = true);
+  $('collapseAll').onclick = () => document.querySelectorAll('details.suite').forEach(d => d.open = false);
+
+  $('copyTitles').onclick = e => copy(VIEW.map((t, i) => `${i + 1}. [${t.suite}] ${t.testTitle}`).join('\n'), e.target);
+  $('csvBtn').onclick = () => {
+    const c = v => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+    const rows = [['Suite', 'Test title', 'Failed step', 'Parameters', 'Error', 'Java location', 'Duration']];
+    VIEW.forEach(t => rows.push([t.suite, t.testTitle, t.fs?.stepName, (t.fs?.parameters || []).map(p => `${p.name}=${p.value}`).join('; '), t.fs?.error, t.fs?.javaLocation, t.fs?.duration]));
+    download('failed-tests.csv', '\ufeff' + rows.map(r => r.map(c).join(',')).join('\n'), 'text/csv;charset=utf-8');
+  };
+
+  /* ---------- failed test popup ---------- */
+  function plainText(t) {
+    const f = t.fs || {};
+    return [
+      `Suite: ${t.suite}`, `Test: ${t.testTitle}`, `Status: ${t.status || 'FAILED'}`, `Test duration: ${t.testDuration || ''}`, '',
+      `Failed step: ${f.stepName || ''}`, `Step duration: ${f.duration || ''}`, `Time range: ${f.timeRange || ''}`,
+      `Java location: ${f.javaLocation || ''}`, `Java class: ${f.javaClass || ''}`, `Exception: ${f.exceptionType || ''}`, '',
+      'Parameters:', ...(f.parameters || []).map(p => `  ${p.name} = ${p.value}`), '',
+      'Error:', f.error || '', '', 'Stack trace:', f.stackTrace || ''
+    ].join('\n');
+  }
+  const secHead = (title, id) => `<div class="sec"><h4>${title}</h4><button data-copy="${id}">Copy</button></div>`;
+
+  function openModal(list, i) {
+    CTX = list; cur = i; const t = CTX[i], f = t.fs;
+    $('mTitle').textContent = t.testTitle;
+    $('pos').textContent = `${i + 1} / ${CTX.length}`;
+    let body = `<div class="kv">
+        <div class="k">Suite</div><div class="v">${h(t.suite)}</div>
+        <div class="k">Status</div><div class="v"><span class="badge">${h(t.status || 'FAILED')}</span></div>
+        <div class="k">Test duration</div><div class="v">${h(t.testDuration || '—')}</div>`;
+    if (f) body += `
+        <div class="k">Failed step</div><div class="v"><b>${h(f.stepName)}</b></div>
+        <div class="k">Step duration</div><div class="v">${h(f.duration || '—')} <span style="color:var(--muted)">${h(f.timeRange || '')}</span></div>
+        <div class="k">Java location</div><div class="v"><code>${h(f.javaLocation || '—')}</code></div>
+        <div class="k">Java class</div><div class="v"><code>${h(f.javaClass || '—')}${f.javaMethod ? '.' + h(f.javaMethod) : ''}</code></div>
+        <div class="k">Exception</div><div class="v"><code>${h(f.exceptionType || '—')}</code></div>`;
+    body += '</div>';
+    if (!f) body += '<div class="empty">No failed step details were captured for this test.</div>';
+    else {
+      const params = f.parameters || [];
+      body += secHead('Parameters', 'params') + (params.length
+        ? `<table class="p">${params.map(p => `<tr><th>${h(p.name)}</th><td>${h(p.value)}</td></tr>`).join('')}</table>`
+        : '<div style="color:var(--muted)">No parameters</div>');
+      body += secHead('Failure message', 'error') + `<pre class="err">${h(f.error || '(empty)')}</pre>`;
+      if ((f.projectFrames || []).length) body += secHead('Project stack frames', 'frames') + `<pre>${h(f.projectFrames.join('\n'))}</pre>`;
+      body += secHead('Full stack trace', 'trace') + `<pre>${h(f.stackTrace || '(empty)')}</pre>`;
+    }
+    $('mBody').innerHTML = body;
+    const map = { params: (f?.parameters || []).map(p => `${p.name} = ${p.value}`).join('\n'), error: f?.error || '', frames: (f?.projectFrames || []).join('\n'), trace: f?.stackTrace || '' };
+    $('mBody').querySelectorAll('[data-copy]').forEach(b => b.onclick = () => copy(map[b.dataset.copy], b));
+    $('copyAll').onclick = e => copy(plainText(t), e.target);
+    $('modal').classList.add('show'); $('modal').setAttribute('aria-hidden', 'false');
+    document.body.style.overflow = 'hidden'; $('modal').scrollTop = 0;
+  }
+  function closeModal() { $('modal').classList.remove('show'); $('modal').setAttribute('aria-hidden', 'true'); document.body.style.overflow = ''; }
+  const step = d => { const n = cur + d; if (n >= 0 && n < CTX.length) openModal(CTX, n); };
+  $('close').onclick = closeModal; $('prev').onclick = () => step(-1); $('next').onclick = () => step(1);
+  $('modal').addEventListener('mousedown', e => { if (e.target === $('modal')) closeModal(); });
+  document.addEventListener('keydown', e => {
+    if ($('sModal').classList.contains('show') && e.key === 'Escape') return closeScript();
+    if (!$('modal').classList.contains('show')) return;
+    if (e.key === 'Escape') closeModal();
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+  });
+
+  /* ---------- auto-load when this file was shared with data inside ---------- */
+  const emb = $('embeddedData').textContent.trim();
+  if (emb) { try { ingest(JSON.parse(emb)); start('Shared report'); } catch (e) { showError('Embedded data could not be read: ' + e.message); } }
+})();
+</script>
+</body>
+</html>
